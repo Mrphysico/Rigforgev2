@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Cpu, Menu, ShoppingCart, User, X } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
+import { useCartStore } from '../../store/cartStore.ts';
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return isActive
@@ -10,6 +11,9 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const items = useCartStore((state) => state.items);
+  const openCart = useCartStore((state) => state.openCart);
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-canvas/95 backdrop-blur">
@@ -41,14 +45,13 @@ export default function Navbar() {
         <div className="hidden items-center gap-3 md:flex">
           <button
             type="button"
-            disabled
-            title="Cart coming soon"
-            aria-label="Cart (0 items)"
-            className="relative inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-heading opacity-90 cursor-not-allowed"
+            onClick={openCart}
+            aria-label={`Open cart (${itemCount} items)`}
+            className="relative inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-heading transition hover:border-brand cursor-pointer"
           >
             <ShoppingCart className="h-4 w-4 text-accent" />
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-canvas">
-              0
+              {itemCount}
             </span>
           </button>
 
@@ -111,15 +114,17 @@ export default function Navbar() {
           <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
             <button
               type="button"
-              disabled
-              title="Cart coming soon"
-              aria-label="Cart (0 items)"
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-heading opacity-90 cursor-not-allowed"
+              onClick={() => {
+                setMenuOpen(false);
+                openCart();
+              }}
+              aria-label={`Open cart (${itemCount} items)`}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-heading hover:border-brand cursor-pointer"
             >
               <ShoppingCart className="h-4 w-4 text-accent" />
               <span>Cart</span>
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-canvas">
-                0
+                {itemCount}
               </span>
             </button>
 

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, ShoppingCart, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Minus, Plus, ShoppingCart, XCircle } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, getProductBySlug } from '../api/products.ts';
+import { useCartStore } from '../store/cartStore.ts';
+import { toCartProduct } from '../types/cart.ts';
 import type { Product } from '../types/product.ts';
 import { formatINR } from '../utils/currency.ts';
 
@@ -27,13 +29,19 @@ function formatSpecValue(value: unknown): string {
 
 export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
+  const addItem = useCartStore((state) => state.addItem);
+  const cartItems = useCartStore((state) => state.items);
+
   const [product, setProduct] = useState<Product | null>(null);
+  const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    setQuantity(1);
+
     if (!slug) {
       setNotFound(true);
       setLoading(false);
@@ -133,6 +141,7 @@ export default function ProductPage() {
 
   const inStock = product.stock > 0;
   const specEntries = Object.entries(product.specs ?? {});
+  const inCartQty = cartItems.find((item) => item.productId === product._id)?.quantity ?? 0;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -193,17 +202,51 @@ export default function ProductPage() {
           <p className="mt-6 leading-relaxed text-body">{product.description}</p>
 
           <div className="mt-8">
-            <button
-              type="button"
-              disabled
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-brand/30 bg-brand/50 px-6 py-3.5 text-sm font-semibold text-heading/80 cursor-not-allowed sm:w-auto sm:min-w-56"
-            >
-              <ShoppingCart className="h-4 w-4" />
-              Add to Cart
-            </button>
-            <p className="mt-2 text-xs text-muted">
-              Shopping cart will be enabled in the next update.
-            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              {/* Quantity selector */}
+              <div className="inline-flex items-center rounded-lg border border-border bg-surface">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  disabled={!inStock || quantity <= 1}
+                  aria-label="Decrease quantity"
+                  className="px-3 py-3 text-heading hover:text-brand disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="min-w-10 text-center text-sm font-semibold text-heading">
+                  {inStock ? quantity : 0}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(product.stock, q + 1))}
+                  disabled={!inStock || quantity >= product.stock}
+                  aria-label="Increase quantity"
+                  className="px-3 py-3 text-heading hover:text-brand disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Add to Cart button */}
+              <button
+                type="button"
+                disabled={!inStock}
+                onClick={() => addItem(toCartProduct(product), quantity)}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand px-6 py-3.5 text-sm font-semibold text-heading shadow-lg shadow-brand/25 transition hover:bg-brand-hover disabled:border disabled:border-brand/30 disabled:bg-brand/40 disabled:text-heading/60 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer sm:flex-none sm:min-w-56"
+              >
+                <ShoppingCart className="h-4 w-4" />
+                {inStock ? 'Add to Cart' : 'Out of stock'}
+              </button>
+            </div>
+
+            {inStock && inCartQty > 0 && (
+              <p className="mt-2.5 text-xs text-muted">
+                {inCartQty >= product.stock
+                  ? `Maximum available stock (${product.stock}) is already in your cart.`
+                  : `${inCartQty} currently in your cart.`}
+              </p>
+            )}
           </div>
 
           {/* Specs table */}

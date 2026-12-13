@@ -1,4 +1,6 @@
 import { Outlet } from 'react-router-dom';
+import CartDrawer from '../cart/CartDrawer.tsx';
+import CartToast from '../cart/CartToast.tsx';
 import Footer from './Footer.tsx';
 import Navbar from './Navbar.tsx';
 
@@ -10,6 +12,8 @@ export default function Layout() {
         <Outlet />
       </main>
       <Footer />
+      <CartDrawer />
+      <CartToast />
     </div>
   );
 }

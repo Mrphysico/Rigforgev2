@@ -1,6 +1,17 @@
-import { useState } from 'react';
-import { Cpu, Menu, ShoppingCart, User, X } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  Cpu,
+  LogOut,
+  Menu,
+  Package,
+  ShieldCheck,
+  ShoppingCart,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../store/authStore.ts';
 import { useCartStore } from '../../store/cartStore.ts';
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -11,9 +22,52 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const navigate = useNavigate();
+
   const items = useCartStore((state) => state.items);
   const openCart = useCartStore((state) => state.openCart);
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
+  const user = useAuthStore((state) => state.user);
+  const authLoading = useAuthStore((state) => state.loading);
+  const logout = useAuthStore((state) => state.logout);
+
+  const firstName = user ? user.name.trim().split(/\s+/)[0] || user.name : '';
+
+  useEffect(() => {
+    if (!dropdownOpen) {
+      return;
+    }
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [dropdownOpen]);
+
+  const handleLogout = async () => {
+    setDropdownOpen(false);
+    setMenuOpen(false);
+    await logout();
+    navigate('/');
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-canvas/95 backdrop-blur">
@@ -55,15 +109,99 @@ export default function Navbar() {
             </span>
           </button>
 
-          <button
-            type="button"
-            disabled
-            title="Login coming soon"
-            className="inline-flex items-center gap-2 rounded-lg border border-brand/50 bg-brand/10 px-4 py-2 text-sm font-semibold text-brand opacity-90 cursor-not-allowed"
-          >
-            <User className="h-4 w-4" />
-            Login
-          </button>
+          {authLoading ? (
+            <div className="h-9 w-22 animate-pulse rounded-lg border border-border bg-surface" />
+          ) : user ? (
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((prev) => !prev)}
+                aria-expanded={dropdownOpen}
+                aria-haspopup="menu"
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-heading transition hover:border-brand cursor-pointer"
+              >
+                <UserIcon className="h-4 w-4 text-brand" />
+                <span>{firstName}</span>
+                <ChevronDown
+                  className={`h-4 w-4 text-muted transition-transform ${
+                    dropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {dropdownOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
+                >
+                  <div className="border-b border-border px-4 py-3">
+                    <p className="truncate text-sm font-semibold text-heading">{user.name}</p>
+                    <p className="truncate text-xs text-muted">{user.email}</p>
+                  </div>
+
+                  <div className="py-1.5">
+                    <Link
+                      to="/orders"
+                      role="menuitem"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setDropdownOpen(false);
+                      }}
+                      title="Orders coming soon"
+                      className="flex items-center justify-between px-4 py-2 text-sm text-muted hover:bg-surface-elevated hover:text-heading"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Package className="h-4 w-4" />
+                        My Orders
+                      </span>
+                      <span className="rounded bg-border px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted">
+                        Soon
+                      </span>
+                    </Link>
+
+                    {user.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        role="menuitem"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setDropdownOpen(false);
+                        }}
+                        title="Admin dashboard coming soon"
+                        className="flex items-center justify-between px-4 py-2 text-sm text-accent hover:bg-surface-elevated"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <ShieldCheck className="h-4 w-4" />
+                          Admin
+                        </span>
+                        <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-accent">
+                          Soon
+                        </span>
+                      </Link>
+                    )}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleLogout()}
+                      className="flex w-full items-center gap-2 border-t border-border px-4 py-2.5 text-left text-sm font-medium text-brand hover:bg-surface-elevated cursor-pointer"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Logout
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-2 rounded-lg border border-brand/50 bg-brand/10 px-4 py-2 text-sm font-semibold text-brand transition hover:bg-brand hover:text-heading"
+            >
+              <UserIcon className="h-4 w-4" />
+              Login
+            </Link>
+          )}
         </div>
 
         {/* Mobile menu toggle */}
@@ -111,7 +249,7 @@ export default function Navbar() {
             </NavLink>
           </nav>
 
-          <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+          <div className="mt-4 space-y-3 border-t border-border pt-4">
             <button
               type="button"
               onClick={() => {
@@ -119,7 +257,7 @@ export default function Navbar() {
                 openCart();
               }}
               aria-label={`Open cart (${itemCount} items)`}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-heading hover:border-brand cursor-pointer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-heading hover:border-brand cursor-pointer"
             >
               <ShoppingCart className="h-4 w-4 text-accent" />
               <span>Cart</span>
@@ -128,15 +266,64 @@ export default function Navbar() {
               </span>
             </button>
 
-            <button
-              type="button"
-              disabled
-              title="Login coming soon"
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-brand/50 bg-brand/10 px-3 py-2 text-sm font-semibold text-brand opacity-90 cursor-not-allowed"
-            >
-              <User className="h-4 w-4" />
-              Login
-            </button>
+            {user ? (
+              <div className="rounded-xl border border-border bg-surface p-3">
+                <p className="text-sm font-semibold text-heading">{firstName}</p>
+                <p className="truncate text-xs text-muted">{user.email}</p>
+
+                <div className="mt-3 flex flex-col gap-1 border-t border-border pt-2">
+                  <Link
+                    to="/orders"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setMenuOpen(false);
+                    }}
+                    className="flex items-center justify-between rounded-lg px-2 py-2 text-sm text-muted hover:bg-surface-elevated"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Package className="h-4 w-4" />
+                      My Orders
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase text-muted">Soon</span>
+                  </Link>
+
+                  {user.role === 'admin' && (
+                    <Link
+                      to="/admin"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setMenuOpen(false);
+                      }}
+                      className="flex items-center justify-between rounded-lg px-2 py-2 text-sm text-accent hover:bg-surface-elevated"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <ShieldCheck className="h-4 w-4" />
+                        Admin
+                      </span>
+                      <span className="text-[10px] font-semibold uppercase text-accent">Soon</span>
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-brand hover:bg-surface-elevated cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                onClick={() => setMenuOpen(false)}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-brand/50 bg-brand/10 px-3 py-2 text-sm font-semibold text-brand hover:bg-brand hover:text-heading"
+              >
+                <UserIcon className="h-4 w-4" />
+                Login
+              </Link>
+            )}
           </div>
         </div>
       )}

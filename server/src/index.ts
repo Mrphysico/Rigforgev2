@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
+import authRouter from './routes/auth.js';
 import productsRouter from './routes/products.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -21,11 +24,22 @@ const allowedOrigins = process.env.CLIENT_URL
   : defaultOrigins;
 
 app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'img-src': ["'self'", 'data:', 'https:'],
+      },
+    },
+  }),
+);
+app.use(
   cors({
     origin: allowedOrigins,
     credentials: true,
   }),
 );
+app.use(cookieParser());
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
@@ -36,6 +50,7 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+app.use('/api/auth', authRouter);
 app.use('/api/products', productsRouter);
 
 if (isProduction) {
@@ -61,6 +76,14 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 });
 
 async function startServer(): Promise<void> {
+  if (!process.env.JWT_SECRET?.trim()) {
+    if (isProduction) {
+      console.error('[Auth] Error: JWT_SECRET is required in production. Exiting.');
+      process.exit(1);
+    }
+    console.warn('[Auth] Warning: JWT_SECRET is not set in server/.env. Login/register will fail.');
+  }
+
   await connectDB();
 
   app.listen(port, () => {

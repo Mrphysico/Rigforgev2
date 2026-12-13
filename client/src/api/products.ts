@@ -1,33 +1,7 @@
 import type { Product, ProductFilters } from '../types/product.ts';
+import { ApiError, apiFetch } from './client.ts';
 
-export class ApiError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-  }
-}
-
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal });
-
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const body = (await response.json()) as { error?: string };
-      if (body.error) {
-        message = body.error;
-      }
-    } catch {
-      // Ignore non-JSON error responses
-    }
-    throw new ApiError(response.status, message);
-  }
-
-  return (await response.json()) as T;
-}
+export { ApiError };
 
 export function getProducts(
   filters: ProductFilters = {},
@@ -52,9 +26,9 @@ export function getProducts(
   }
 
   const query = params.toString();
-  return fetchJson<Product[]>(query ? `/api/products?${query}` : '/api/products', signal);
+  return apiFetch<Product[]>(query ? `/api/products?${query}` : '/api/products', { signal });
 }
 
 export function getProductBySlug(slug: string, signal?: AbortSignal): Promise<Product> {
-  return fetchJson<Product>(`/api/products/${encodeURIComponent(slug)}`, signal);
+  return apiFetch<Product>(`/api/products/${encodeURIComponent(slug)}`, { signal });
 }

@@ -42,13 +42,7 @@ async function sendMailSafe({ to, subject, text }: MailPayload): Promise<void> {
   }
 }
 
-export async function sendOwnerUtrAlert(order: IOrder, customer: SafeUser): Promise<void> {
-  const ownerEmail = process.env.OWNER_EMAIL?.trim();
-  if (!ownerEmail) {
-    console.warn('[Mailer] OWNER_EMAIL is not configured; skipping owner UTR alert.');
-    return;
-  }
-
+function formatOwnerOrderSummary(order: IOrder, customer: SafeUser): string {
   const addr = order.shippingAddress;
   const addressLines = [
     addr.fullName,
@@ -67,14 +61,16 @@ export async function sendOwnerUtrAlert(order: IOrder, customer: SafeUser): Prom
     )
     .join('\n');
 
-  const text = [
-    `New UPI payment submitted for Order ${order.orderId}`,
-    '',
-    `Order ID: ${order.orderId}`,
-    `UTR Number: ${order.utrNumber ?? 'N/A'}`,
-    `Total Amount: ${formatINRPlain(order.total)}`,
-    '',
-    'Customer:',
+  const feeLines = [
+    `Subtotal: ${formatINRPlain(order.subtotal)}`,
+    `GST (18%): ${formatINRPlain(order.gst)}`,
+    `Shipping: ${formatINRPlain(order.shippingFee)}`,
+    ...(order.codFee > 0 ? [`COD Fee: ${formatINRPlain(order.codFee)}`] : []),
+    `Total: ${formatINRPlain(order.total)}`,
+  ].join('\n');
+
+  return [
+    `Customer:`,
     `Name: ${customer.name}`,
     `Email: ${customer.email}`,
     `Phone: ${customer.phone || addr.phone}`,
@@ -85,10 +81,25 @@ export async function sendOwnerUtrAlert(order: IOrder, customer: SafeUser): Prom
     'Items:',
     itemsText,
     '',
-    `Subtotal: ${formatINRPlain(order.subtotal)}`,
-    `GST (18%): ${formatINRPlain(order.gst)}`,
-    `Shipping: ${formatINRPlain(order.shippingFee)}`,
-    `Total: ${formatINRPlain(order.total)}`,
+    feeLines,
+  ].join('\n');
+}
+
+export async function sendOwnerUtrAlert(order: IOrder, customer: SafeUser): Promise<void> {
+  const ownerEmail = process.env.OWNER_EMAIL?.trim();
+  if (!ownerEmail) {
+    console.warn('[Mailer] OWNER_EMAIL is not configured; skipping owner UTR alert.');
+    return;
+  }
+
+  const text = [
+    `New UPI payment submitted for Order ${order.orderId}`,
+    '',
+    `Order ID: ${order.orderId}`,
+    `UTR Number: ${order.utrNumber ?? 'N/A'}`,
+    `Total Amount: ${formatINRPlain(order.total)}`,
+    '',
+    formatOwnerOrderSummary(order, customer),
     '',
     'Check your UPI app for the payment, then mark it verified.',
   ].join('\n');
@@ -115,6 +126,51 @@ export async function sendCustomerOrderReceived(order: IOrder, customer: SafeUse
   await sendMailSafe({
     to: customer.email,
     subject: `RigForge - We received your order (${order.orderId})`,
+    text,
+  });
+}
+
+export async function sendOwnerCodAlert(order: IOrder, customer: SafeUser): Promise<void> {
+  const ownerEmail = process.env.OWNER_EMAIL?.trim();
+  if (!ownerEmail) {
+    console.warn('[Mailer] OWNER_EMAIL is not configured; skipping owner COD alert.');
+    return;
+  }
+
+  const text = [
+    `New Cash on Delivery order placed: ${order.orderId}`,
+    '',
+    `Order ID: ${order.orderId}`,
+    `Payment Method: Cash on Delivery (COD)`,
+    `Total Amount to Collect: ${formatINRPlain(order.total)}`,
+    '',
+    formatOwnerOrderSummary(order, customer),
+    '',
+    'COD order: call the customer to confirm before shipping.',
+  ].join('\n');
+
+  await sendMailSafe({
+    to: ownerEmail,
+    subject: `[RigForge] New COD Order - ${order.orderId}`,
+    text,
+  });
+}
+
+export async function sendCustomerCodReceived(order: IOrder, customer: SafeUser): Promise<void> {
+  const text = [
+    `Hi ${customer.name},`,
+    '',
+    `Order received, pay on delivery (${order.orderId}).`,
+    '',
+    `Please keep ${formatINRPlain(order.total)} ready at the time of delivery.`,
+    'We may call you to confirm your order before shipping.',
+    '',
+    'Thank you for shopping with RigForge.',
+  ].join('\n');
+
+  await sendMailSafe({
+    to: customer.email,
+    subject: `RigForge - Order received, pay on delivery (${order.orderId})`,
     text,
   });
 }

@@ -1,9 +1,20 @@
 import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
-import { sendCustomerOrderReceived, sendOwnerUtrAlert } from '../config/mailer.js';
+import {
+  sendCustomerCodReceived,
+  sendCustomerOrderReceived,
+  sendOwnerCodAlert,
+  sendOwnerUtrAlert,
+} from '../config/mailer.js';
 import { authenticateToken } from '../middleware/auth.js';
-import { type IShippingAddress, Order, generateOrderId } from '../models/Order.js';
+import {
+  type IShippingAddress,
+  Order,
+  PAYMENT_METHODS,
+  type PaymentMethod,
+  generateOrderId,
+} from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { type StockAdjustmentItem, restoreOrderStock } from '../utils/orderStock.js';
 
@@ -28,6 +39,23 @@ const paymentLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many payment submissions. Please try again in 15 minutes.' },
 });
+
+function readNonNegativeEnv(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) {
+    return fallback;
+  }
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function getOrderPricingConfig() {
+  const shippingFee = readNonNegativeEnv('SHIPPING_FEE', 0);
+  const codFee = readNonNegativeEnv('COD_FEE', 0);
+  const codMaxAmount = readNonNegativeEnv('COD_MAX_AMOUNT', 25000);
+  const codEnabled = codMaxAmount > 0;
+  return { codEnabled, codFee, codMaxAmount, shippingFee };
+}
 
 function validateShippingAddress(raw: unknown): {
   address?: IShippingAddress;
@@ -94,6 +122,11 @@ function buildPaymentInfo(orderId: string, amount: number) {
   };
 }
 
+// Public checkout configuration endpoint (must precede authenticateToken and /:orderId)
+router.get('/config', (_req: Request, res: Response) => {
+  return res.json(getOrderPricingConfig());
+});
+
 router.use(authenticateToken);
 
 router.post('/', createOrderLimiter, async (req: Request, res: Response) => {
@@ -102,8 +135,16 @@ router.post('/', createOrderLimiter, async (req: Request, res: Response) => {
   }
 
   const body = req.body as Record<string, unknown>;
-  const rawItems = body.items;
+  const rawPaymentMethod = body.paymentMethod;
+  if (
+    typeof rawPaymentMethod !== 'string' ||
+    !PAYMENT_METHODS.includes(rawPaymentMethod as PaymentMethod)
+  ) {
+    return res.status(400).json({ error: "paymentMethod must be 'UPI' or 'COD'" });
+  }
+  const paymentMethod = rawPaymentMethod as PaymentMethod;
 
+  const rawItems = body.items;
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     return res.status(400).json({ error: 'Order must contain at least one item' });
   }
@@ -144,13 +185,36 @@ router.post('/', createOrderLimiter, async (req: Request, res: Response) => {
   const dbProducts = await Product.find({ _id: { $in: productIds } });
   const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
 
-  for (const productId of productIds) {
+  let subtotal = 0;
+  for (const [productId, quantity] of mergedQuantities.entries()) {
     const product = productMap.get(productId);
     if (!product || !product.isActive) {
       return res.status(400).json({
         error: product
           ? `Product "${product.name}" is currently unavailable`
           : 'One or more requested products were not found',
+      });
+    }
+    subtotal += product.price * quantity;
+  }
+
+  const pricing = getOrderPricingConfig();
+  const gst = Math.round(subtotal * 0.18);
+  const shippingFee = pricing.shippingFee;
+  const codFee = paymentMethod === 'COD' ? pricing.codFee : 0;
+  const total = subtotal + gst + shippingFee + codFee;
+
+  if (paymentMethod === 'COD') {
+    if (!pricing.codEnabled) {
+      return res.status(400).json({
+        error: 'Cash on Delivery is currently unavailable. Please pay by UPI for this order.',
+      });
+    }
+    if (total > pricing.codMaxAmount) {
+      return res.status(400).json({
+        error: `Cash on Delivery is available up to ₹${pricing.codMaxAmount.toLocaleString(
+          'en-IN',
+        )}. Please pay by UPI for this order.`,
       });
     }
   }
@@ -188,25 +252,27 @@ router.post('/', createOrderLimiter, async (req: Request, res: Response) => {
     });
   }
 
-  const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const gst = Math.round(subtotal * 0.18);
-  const rawShippingFee = Number(process.env.SHIPPING_FEE);
-  const shippingFee =
-    Number.isFinite(rawShippingFee) && rawShippingFee >= 0 ? rawShippingFee : 0;
-  const total = subtotal + gst + shippingFee;
-
   try {
     const order = await Order.create({
       orderId: generateOrderId(),
       user: new mongoose.Types.ObjectId(req.user!.id),
       items: orderItems,
       shippingAddress: address,
+      paymentMethod,
+      paymentStatus: 'pending',
       subtotal,
       gst,
       shippingFee,
+      codFee,
       total,
-      status: 'awaiting_payment',
+      status: paymentMethod === 'COD' ? 'cod_placed' : 'awaiting_payment',
     });
+
+    if (paymentMethod === 'COD') {
+      await sendOwnerCodAlert(order, req.user!);
+      await sendCustomerCodReceived(order, req.user!);
+      return res.status(201).json({ order });
+    }
 
     return res.status(201).json({
       order,
@@ -234,9 +300,9 @@ router.post('/:orderId/payment', paymentLimiter, async (req: Request, res: Respo
     return res.status(403).json({ error: 'You do not have permission to access this order' });
   }
 
-  if (order.status !== 'awaiting_payment') {
+  if (order.paymentMethod !== 'UPI' || order.status !== 'awaiting_payment') {
     return res.status(400).json({
-      error: 'Payment can only be submitted for orders awaiting payment',
+      error: 'Payment can only be submitted for UPI orders awaiting payment',
     });
   }
 
@@ -254,14 +320,14 @@ router.post('/:orderId/payment', paymentLimiter, async (req: Request, res: Respo
 
   try {
     const updatedOrder = await Order.findOneAndUpdate(
-      { _id: order._id, user: req.user!.id, status: 'awaiting_payment' },
+      { _id: order._id, user: req.user!.id, paymentMethod: 'UPI', status: 'awaiting_payment' },
       { $set: { utrNumber, status: 'payment_submitted' } },
       { new: true },
     );
 
     if (!updatedOrder) {
       return res.status(400).json({
-        error: 'Payment can only be submitted for orders awaiting payment',
+        error: 'Payment can only be submitted for UPI orders awaiting payment',
       });
     }
 
@@ -329,13 +395,20 @@ router.post('/:orderId/cancel', async (req: Request, res: Response) => {
   }
 
   const cancelledOrder = await Order.findOneAndUpdate(
-    { _id: order._id, user: req.user!.id, status: 'awaiting_payment' },
+    {
+      _id: order._id,
+      user: req.user!.id,
+      $or: [
+        { paymentMethod: 'UPI', status: 'awaiting_payment' },
+        { paymentMethod: 'COD', status: 'cod_placed' },
+      ],
+    },
     { $set: { status: 'cancelled' } },
     { new: true },
   );
 
   if (!cancelledOrder) {
-    return res.status(400).json({ error: 'Only orders awaiting payment can be cancelled' });
+    return res.status(400).json({ error: 'This order can no longer be cancelled' });
   }
 
   await restoreOrderStock(cancelledOrder.items);

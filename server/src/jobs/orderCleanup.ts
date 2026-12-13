@@ -12,7 +12,7 @@ export async function cancelExpiredOrders(): Promise<number> {
 
   const cutoff = new Date(Date.now() - PAYMENT_TIMEOUT_MS);
   const expiredCandidates = await Order.find(
-    { status: 'awaiting_payment', createdAt: { $lt: cutoff } },
+    { paymentMethod: 'UPI', status: 'awaiting_payment', createdAt: { $lt: cutoff } },
     { _id: 1 },
   ).lean();
 
@@ -20,7 +20,7 @@ export async function cancelExpiredOrders(): Promise<number> {
 
   for (const candidate of expiredCandidates) {
     const cancelled = await Order.findOneAndUpdate(
-      { _id: candidate._id, status: 'awaiting_payment' },
+      { _id: candidate._id, paymentMethod: 'UPI', status: 'awaiting_payment' },
       { $set: { status: 'cancelled' } },
       { new: true },
     );
@@ -32,7 +32,7 @@ export async function cancelExpiredOrders(): Promise<number> {
   }
 
   if (cancelledCount > 0) {
-    console.log(`[Cleanup] Cancelled ${cancelledCount} expired awaiting_payment order(s).`);
+    console.log(`[Cleanup] Cancelled ${cancelledCount} expired awaiting_payment UPI order(s).`);
   }
 
   return cancelledCount;

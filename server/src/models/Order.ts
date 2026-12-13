@@ -1,10 +1,18 @@
 import crypto from 'node:crypto';
 import mongoose, { Schema, model } from 'mongoose';
 
+export const PAYMENT_METHODS = ['UPI', 'COD'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_STATUSES = ['pending', 'paid', 'refunded'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
 export const ORDER_STATUSES = [
   'awaiting_payment',
   'payment_submitted',
   'payment_verified',
+  'cod_placed',
+  'cod_confirmed',
   'packed',
   'shipped',
   'delivered',
@@ -35,9 +43,12 @@ export interface IOrder {
   user: mongoose.Types.ObjectId;
   items: IOrderItem[];
   shippingAddress: IShippingAddress;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   subtotal: number;
   gst: number;
   shippingFee: number;
+  codFee: number;
   total: number;
   status: OrderStatus;
   utrNumber?: string;
@@ -121,6 +132,16 @@ const orderSchema = new Schema<IOrder>(
       type: shippingAddressSchema,
       required: true,
     },
+    paymentMethod: {
+      type: String,
+      enum: PAYMENT_METHODS,
+      required: true,
+    },
+    paymentStatus: {
+      type: String,
+      enum: PAYMENT_STATUSES,
+      default: 'pending',
+    },
     subtotal: {
       type: Number,
       required: true,
@@ -134,6 +155,11 @@ const orderSchema = new Schema<IOrder>(
     shippingFee: {
       type: Number,
       required: true,
+      min: 0,
+    },
+    codFee: {
+      type: Number,
+      default: 0,
       min: 0,
     },
     total: {
@@ -167,6 +193,6 @@ const orderSchema = new Schema<IOrder>(
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
-orderSchema.index({ status: 1, createdAt: 1 });
+orderSchema.index({ paymentMethod: 1, status: 1, createdAt: 1 });
 
 export const Order = model<IOrder>('Order', orderSchema);

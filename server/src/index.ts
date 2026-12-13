@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
+import productsRouter from './routes/products.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -35,6 +36,8 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+app.use('/api/products', productsRouter);
+
 if (isProduction) {
   const clientDistPath = path.resolve(__dirname, '../../client/dist');
 
@@ -51,6 +54,11 @@ if (isProduction) {
     });
   }
 }
+
+app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('[Server] Request error:', err);
+  res.status(500).json({ error: 'Internal server error' });
+});
 
 async function startServer(): Promise<void> {
   await connectDB();

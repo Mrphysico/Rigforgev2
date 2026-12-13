@@ -4,7 +4,7 @@ import Navbar from './Navbar.tsx';
 
 export default function Layout() {
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-screen flex-col bg-canvas text-body">
       <Navbar />
       <main className="flex-1">
         <Outlet />

@@ -27,14 +27,14 @@ export default function ShopFilters({
   onReset,
 }: ShopFiltersProps) {
   return (
-    <div className="space-y-6 rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+    <div className="space-y-6 rounded-xl border border-border bg-surface p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-200">Filters</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wider text-heading">Filters</h2>
         {hasActiveFilters && (
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 text-xs font-medium text-cyan-400 hover:text-cyan-300 cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-soft cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset
@@ -44,14 +44,14 @@ export default function ShopFilters({
 
       {/* Sort */}
       <div>
-        <label htmlFor="sort-select" className="block text-xs font-medium text-zinc-400">
+        <label htmlFor="sort-select" className="block text-xs font-medium text-muted">
           Sort By
         </label>
         <select
           id="sort-select"
           value={sort}
           onChange={(e) => onSortChange(e.target.value as ProductSort)}
-          className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-cyan-500 focus:outline-none"
+          className="mt-2 w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-heading focus:border-brand focus:outline-none"
         >
           <option value="newest">Newest</option>
           <option value="price_asc">Price: Low to High</option>
@@ -61,15 +61,15 @@ export default function ShopFilters({
 
       {/* Categories */}
       <div>
-        <span className="block text-xs font-medium text-zinc-400">Category</span>
+        <span className="block text-xs font-medium text-muted">Category</span>
         <div className="mt-2 flex flex-col gap-1">
           <button
             type="button"
             onClick={() => onCategoryChange('')}
             className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition cursor-pointer ${
               category === ''
-                ? 'bg-cyan-500/15 font-medium text-cyan-300'
-                : 'text-zinc-300 hover:bg-zinc-800/70'
+                ? 'bg-brand font-semibold text-heading'
+                : 'text-muted hover:bg-surface-elevated hover:text-heading'
             }`}
           >
             All Categories
@@ -83,8 +83,8 @@ export default function ShopFilters({
                 onClick={() => onCategoryChange(item)}
                 className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition cursor-pointer ${
                   active
-                    ? 'bg-cyan-500/15 font-medium text-cyan-300'
-                    : 'text-zinc-300 hover:bg-zinc-800/70'
+                    ? 'bg-brand font-semibold text-heading'
+                    : 'text-muted hover:bg-surface-elevated hover:text-heading'
                 }`}
               >
                 {item}
@@ -96,7 +96,7 @@ export default function ShopFilters({
 
       {/* Price range */}
       <div>
-        <span className="block text-xs font-medium text-zinc-400">Price Range (₹)</span>
+        <span className="block text-xs font-medium text-muted">Price Range (₹)</span>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <div>
             <label htmlFor="min-price" className="sr-only">
@@ -110,7 +110,7 @@ export default function ShopFilters({
               placeholder="Min ₹"
               value={minPrice}
               onChange={(e) => onMinPriceChange(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-heading placeholder-muted focus:border-brand focus:outline-none"
             />
           </div>
           <div>
@@ -125,7 +125,7 @@ export default function ShopFilters({
               placeholder="Max ₹"
               value={maxPrice}
               onChange={(e) => onMaxPriceChange(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-heading placeholder-muted focus:border-brand focus:outline-none"
             />
           </div>
         </div>

@@ -172,12 +172,12 @@ export default function ShopPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header & Search */}
-      <div className="flex flex-col gap-4 border-b border-zinc-800/80 pb-6 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
+          <h1 className="text-3xl font-bold tracking-tight text-heading">
             {category ? `${category} Parts` : 'All PC Parts'}
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-muted">
             {loading
               ? 'Loading components...'
               : `${products.length} ${products.length === 1 ? 'product' : 'products'} found`}
@@ -186,14 +186,14 @@ export default function ShopPage() {
 
         <div className="flex items-center gap-3">
           <form onSubmit={handleSearchSubmit} className="relative flex-1 md:w-80">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="text"
               value={searchDraft}
               onChange={(e) => setSearchDraft(e.target.value)}
               placeholder="Search CPUs, GPUs, brands..."
               aria-label="Search products"
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 py-2.5 pl-9 pr-9 text-sm text-zinc-100 placeholder-zinc-500 focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface py-2.5 pl-9 pr-9 text-sm text-heading placeholder-muted focus:border-brand focus:outline-none"
             />
             {searchDraft && (
               <button
@@ -203,7 +203,7 @@ export default function ShopPage() {
                   updateSearchParam({ search: '' }, true);
                 }}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted hover:text-heading cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -214,9 +214,9 @@ export default function ShopPage() {
             type="button"
             onClick={() => setMobileFiltersOpen((prev) => !prev)}
             aria-expanded={mobileFiltersOpen}
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-zinc-200 hover:border-cyan-500/50 lg:hidden cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-heading hover:border-brand lg:hidden cursor-pointer"
           >
-            <SlidersHorizontal className="h-4 w-4 text-cyan-400" />
+            <SlidersHorizontal className="h-4 w-4 text-brand" />
             Filters
           </button>
         </div>
@@ -241,12 +241,12 @@ export default function ShopPage() {
         {/* Product grid */}
         <div className="min-w-0 flex-1">
           {error ? (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-6 text-center">
-              <p className="text-sm font-medium text-rose-200">{error}</p>
+            <div className="rounded-xl border border-brand/40 bg-brand/10 p-6 text-center">
+              <p className="text-sm font-medium text-brand-soft">{error}</p>
               <button
                 type="button"
                 onClick={() => setReloadKey((k) => k + 1)}
-                className="mt-4 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-cyan-400 cursor-pointer"
+                className="mt-4 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-heading hover:bg-brand-hover cursor-pointer"
               >
                 Retry
               </button>
@@ -258,10 +258,10 @@ export default function ShopPage() {
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/40 px-6 py-16 text-center">
-              <PackageSearch className="h-12 w-12 text-zinc-600" />
-              <h2 className="mt-4 text-lg font-semibold text-zinc-100">No products found</h2>
-              <p className="mt-1 max-w-md text-sm text-zinc-400">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface px-6 py-16 text-center">
+              <PackageSearch className="h-12 w-12 text-muted" />
+              <h2 className="mt-4 text-lg font-semibold text-heading">No products found</h2>
+              <p className="mt-1 max-w-md text-sm text-muted">
                 No PC parts matched your current search or filter criteria. Try adjusting your
                 filters or clearing them to view all products.
               </p>
@@ -269,7 +269,7 @@ export default function ShopPage() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="mt-5 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-cyan-400 cursor-pointer"
+                  className="mt-5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-heading hover:bg-brand-hover cursor-pointer"
                 >
                   Clear All Filters
                 </button>

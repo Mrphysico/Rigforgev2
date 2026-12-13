@@ -8,7 +8,9 @@ import express from 'express';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
+import { startOrderCleanupJob } from './jobs/orderCleanup.js';
 import authRouter from './routes/auth.js';
+import ordersRouter from './routes/orders.js';
 import productsRouter from './routes/products.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +53,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/orders', ordersRouter);
 app.use('/api/products', productsRouter);
 
 if (isProduction) {
@@ -85,6 +88,7 @@ async function startServer(): Promise<void> {
   }
 
   await connectDB();
+  startOrderCleanupJob();
 
   app.listen(port, () => {
     console.log(`[Server] RigForge API listening on http://localhost:${port}`);

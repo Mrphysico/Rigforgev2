@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Minus, Plus, RefreshCw, ShoppingBag, Trash2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCartStore } from '../../store/cartStore.ts';
@@ -16,11 +16,8 @@ export default function CartDrawer() {
   const clearSyncNotice = useCartStore((state) => state.clearSyncNotice);
   const syncWithServer = useCartStore((state) => state.syncWithServer);
 
-  const [checkoutMessageVisible, setCheckoutMessageVisible] = useState(false);
-
   useEffect(() => {
     if (!isOpen) {
-      setCheckoutMessageVisible(false);
       return;
     }
 
@@ -261,19 +258,13 @@ export default function CartDrawer() {
               </div>
             </dl>
 
-            {checkoutMessageVisible && (
-              <div className="mt-4 rounded-lg border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-center text-xs font-semibold text-accent">
-                Checkout coming soon
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setCheckoutMessageVisible(true)}
-              className="mt-4 w-full rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-heading shadow-lg shadow-brand/20 transition hover:bg-brand-hover cursor-pointer"
+            <Link
+              to="/checkout"
+              onClick={closeCart}
+              className="mt-4 block w-full rounded-lg bg-brand px-4 py-3 text-center text-sm font-semibold text-heading shadow-lg shadow-brand/20 transition hover:bg-brand-hover"
             >
               Checkout
-            </button>
+            </Link>
           </div>
         )}
       </aside>

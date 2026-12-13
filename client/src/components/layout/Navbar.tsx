@@ -143,20 +143,11 @@ export default function Navbar() {
                     <Link
                       to="/orders"
                       role="menuitem"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setDropdownOpen(false);
-                      }}
-                      title="Orders coming soon"
-                      className="flex items-center justify-between px-4 py-2 text-sm text-muted hover:bg-surface-elevated hover:text-heading"
+                      onClick={() => setDropdownOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2 text-sm text-body hover:bg-surface-elevated hover:text-brand"
                     >
-                      <span className="inline-flex items-center gap-2">
-                        <Package className="h-4 w-4" />
-                        My Orders
-                      </span>
-                      <span className="rounded bg-border px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted">
-                        Soon
-                      </span>
+                      <Package className="h-4 w-4" />
+                      My Orders
                     </Link>
 
                     {user.role === 'admin' && (
@@ -274,17 +265,11 @@ export default function Navbar() {
                 <div className="mt-3 flex flex-col gap-1 border-t border-border pt-2">
                   <Link
                     to="/orders"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setMenuOpen(false);
-                    }}
-                    className="flex items-center justify-between rounded-lg px-2 py-2 text-sm text-muted hover:bg-surface-elevated"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-body hover:bg-surface-elevated hover:text-brand"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <Package className="h-4 w-4" />
-                      My Orders
-                    </span>
-                    <span className="text-[10px] font-semibold uppercase text-muted">Soon</span>
+                    <Package className="h-4 w-4" />
+                    My Orders
                   </Link>
 
                   {user.role === 'admin' && (
